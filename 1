@@ -1,0 +1,863 @@
+# 教育作业管理系统 - 完整开发实施计划
+
+## 一、项目整体架构
+
+### 1.1 技术选型（免费方案）
+
+**前端技术栈：**
+- Vue.js 3.x + Vite 5.x（构建工具）
+- Element Plus + Vant UI（组件库）
+- Pinia（状态管理）
+- Axios（HTTP请求）
+- WangEditor（富文本编辑器）
+
+**后端技术栈：**
+- Node.js 20.x + NestJS（Web框架）
+- Prisma ORM（数据库操作）
+- PostgreSQL（数据库）
+- JWT + Passport（身份认证）
+- BullMQ + Redis（任务队列）
+
+**AI服务（免费）：**
+- Hugging Face Inference API（文本分析）
+- Tesseract.js（开源OCR）
+- Ollama本地部署（备选大模型）
+
+**基础设施（免费）：**
+- Vercel（前端托管）
+- Railway（后端API托管）
+- Neon/Cloudflare R2（数据库+存储）
+
+### 1.2 项目目录结构
+
+```
+student_homework_teacher/
+├── frontend/                 # 前端项目
+│   ├── src/
+│   │   ├── api/             # API接口
+│   │   ├── components/       # 公共组件
+│   │   ├── views/            # 页面视图
+│   │   │   ├── login/        # 登录页面
+│   │   │   ├── teacher/      # 教师端
+│   │   │   ├── student/      # 学生端
+│   │   │   ├── parent/       # 家长端
+│   │   │   └── admin/        # 管理员后台
+│   │   ├── stores/           # Pinia状态
+│   │   ├── router/           # 路由配置
+│   │   └── utils/            # 工具函数
+│   ├── package.json
+│   └── vite.config.ts
+│
+├── backend/                  # 后端项目
+│   ├── src/
+│   │   ├── modules/          # 功能模块
+│   │   │   ├── auth/         # 认证模块
+│   │   │   ├── user/         # 用户模块
+│   │   │   ├── homework/     # 作业模块
+│   │   │   ├── submission/   # 提交模块
+│   │   │   ├── correction/   # 批改模块
+│   │   │   ├── mistake/      # 错题模块
+│   │   │   ├── points/       # 积分模块
+│   │   │   └── preview/      # 预习模块
+│   │   ├── common/           # 公共模块
+│   │   └── config/           # 配置模块
+│   ├── prisma/
+│   │   ├── schema.prisma     # 数据库模型
+│   │   └── migrations/       # 迁移文件
+│   ├── package.json
+│   └── nest-cli.json
+│
+├── docs/                     # 文档
+│   ├── API.md               # API文档
+│   └── DEPLOY.md            # 部署文档
+│
+├── docker-compose.yml        # Docker配置
+├── .env.example              # 环境变量模板
+└── README.md                 # 项目说明
+```
+
+## 二、数据库设计
+
+### 2.1 核心数据表
+
+**用户模块（6张表）：**
+1. `user` - 用户表（学生/家长/教师/管理员）
+2. `class` - 班级表
+3. `class_member` - 班级成员表
+4. `teacher_class` - 教师班级关联表
+5. `parent_student` - 家长学生绑定表
+
+**作业模块（4张表）：**
+6. `homework` - 作业表
+7. `homework_target` - 作业目标表（班级/学生筛选）
+8. `homework_image` - 作业图片表
+9. `homework_preview` - 作业预览表
+
+**提交模块（2张表）：**
+10. `submission` - 提交记录表
+11. `submission_image` - 提交图片表
+
+**批改模块（2张表）：**
+12. `correction` - 批改记录表
+13. `correction_comment` - 评语表
+
+**错题模块（3张表）：**
+14. `mistake` - 错题表
+15. `mistake_repeat` - 错题重做记录
+16. `knowledge_point` - 知识点表
+
+**积分模块（3张表）：**
+17. `points` - 学生积分表
+18. `points_log` - 积分记录表
+19. `custom_assessment` - 自定义考核表
+
+**预习模块（3张表）：**
+20. `preview` - 预习表
+21. `preview_material` - 预习材料表
+22. `preview_feedback` - 预习反馈表
+
+**管理模块（2张表）：**
+23. `admin_log` - 操作日志表
+24. `user_feedback` - 用户反馈表
+
+### 2.2 数据库关系图
+
+```
+用户体系
+┌─────────────────────────────────────────────────┐
+│  user (id, phone, name, role)                   │
+│    ├── class_member → class                     │
+│    ├── parent_student → student                 │
+│    ├── teacher_class → class                    │
+│    └── homework → created_by                    │
+└─────────────────────────────────────────────────┘
+
+作业体系
+┌─────────────────────────────────────────────────┐
+│  homework (id, title, deadline, status)         │
+│    ├── homework_target → class/student          │
+│    ├── homework_image                           │
+│    └── submission → student                     │
+└─────────────────────────────────────────────────┘
+         │
+         ▼
+┌─────────────────────────────────────────────────┐
+│  submission (id, status, score, pdf_url)        │
+│    ├── submission_image                         │
+│    ├── correction (AI批改结果)                  │
+│    └── mistake (错题收集)                       │
+└─────────────────────────────────────────────────┘
+
+积分体系
+┌─────────────────────────────────────────────────┐
+│  points (student_id, total_points, level)       │
+│    └── points_log                               │
+│    └── custom_assessment (家长自定义)           │
+└─────────────────────────────────────────────────┘
+```
+
+## 三、后端开发详细计划
+
+### 3.1 第1-2周：项目初始化与认证模块
+
+**任务清单：**
+- [ ] 初始化NestJS项目
+- [ ] 配置Prisma和PostgreSQL连接
+- [ ] 实现用户注册/登录API
+- [ ] 实现JWT Token认证
+- [ ] 实现权限守卫（Role Guard）
+- [ ] 统一异常处理过滤器
+- [ ] 请求响应拦截器
+
+**API接口：**
+```
+POST   /api/v1/auth/register          # 用户注册
+POST   /api/v1/auth/login             # 用户登录
+POST   /api/v1/auth/logout            # 退出登录
+GET    /api/v1/auth/profile           # 获取个人信息
+PUT    /api/v1/auth/profile           # 更新个人信息
+POST   /api/v1/auth/bind-student      # 家长绑定学生
+```
+
+**核心代码结构：**
+```
+backend/src/modules/auth/
+├── dto/
+│   ├── register.dto.ts
+│   ├── login.dto.ts
+│   └── bind-student.dto.ts
+├── strategies/
+│   └── jwt.strategy.ts
+├── guards/
+│   └── roles.guard.ts
+├── auth.controller.ts
+├── auth.service.ts
+└── auth.module.ts
+```
+
+### 3.2 第3-4周：用户与班级管理
+
+**用户模块API：**
+```
+GET    /api/v1/users                  # 获取用户列表
+GET    /api/v1/users/:id              # 获取用户详情
+PUT    /api/v1/users/:id              # 更新用户
+PUT    /api/v1/users/:id/status       # 更新用户状态
+DELETE /api/v1/users/:id              # 删除用户
+GET    /api/v1/users/students         # 获取学生列表
+GET    /api/v1/users/teachers         # 获取教师列表
+```
+
+**班级模块API：**
+```
+POST   /api/v1/classes                # 创建班级
+GET    /api/v1/classes                # 获取班级列表
+GET    /api/v1/classes/:id            # 获取班级详情
+PUT    /api/v1/classes/:id            # 更新班级
+DELETE /api/v1/classes/:id            # 删除班级
+GET    /api/v1/classes/:id/students   # 获取班级学生
+POST   /api/v1/classes/:id/students   # 添加学生
+DELETE /api/v1/classes/:id/students/:studentId  # 移除学生
+GET    /api/v1/classes/:id/teachers   # 获取班级教师
+```
+
+### 3.3 第5-6周：作业管理核心功能
+
+**作业模块API：**
+```
+POST   /api/v1/homework               # 创建作业
+GET    /api/v1/homework               # 获取作业列表
+GET    /api/v1/homework/:id           # 获取作业详情
+PUT    /api/v1/homework/:id           # 更新作业
+DELETE /api/v1/homework/:id           # 删除作业
+POST   /api/v1/homework/:id/publish   # 发布作业
+POST   /api/v1/homework/:id/preview   # 预览作业
+POST   /api/v1/homework/:id/targets   # 设置作业目标
+GET    /api/v1/homework/:id/statistics  # 获取作业统计
+```
+
+**作业数据结构：**
+```typescript
+interface Homework {
+  id: number;
+  title: string;
+  description: string;      // 富文本内容
+  subject: 'chinese' | 'math' | 'english' | ...;
+  deadline: Date;
+  status: 'draft' | 'published' | 'closed' | 'archived';
+  targets: {
+    type: 'class' | 'student';
+    id: number;
+  }[];
+  images: {
+    url: string;
+    type: 'question' | 'reference';
+  }[];
+  createdBy: number;
+}
+```
+
+### 3.4 第7-8周：提交与批改系统
+
+**提交模块API：**
+```
+POST   /api/v1/submission             # 提交作业
+GET    /api/v1/submission/:id         # 获取提交详情
+PUT    /api/v1/submission/:id         # 更新提交
+POST   /api/v1/submission/:id/images  # 上传提交图片
+POST   /api/v1/submission/:id/pdf     # 上传PDF
+POST   /api/v1/submission/:id/supplement  # 家长补充
+GET    /api/v1/submission/student/:studentId  # 学生提交历史
+```
+
+**批改模块API：**
+```
+POST   /api/v1/correction/ai          # AI自动批改
+GET    /api/v1/correction/:submissionId  # 获取批改详情
+PUT    /api/v1/correction/:id         # 更新批改结果
+POST   /api/v1/correction/:id/ai-review  # AI复核
+PUT    /api/v1/correction/score/:submissionId  # 批改总分
+POST   /api/v1/correction/comment/:submissionId  # 添加评语
+```
+
+**批改支持题型：**
+| 学科 | 题型 | 批改方式 |
+|------|------|---------|
+| 语文 | 作文 | AI评分+人工复核 |
+| 语文 | 阅读理解 | 关键词匹配+AI |
+| 语文 | 选择/填空/判断 | 精确匹配 |
+| 数学 | 计算题 | 结果+过程评分 |
+| 数学 | 选择/填空/判断 | 精确匹配 |
+| 英语 | 选择/判断/填空 | 精确匹配 |
+| 英语 | 作文 | AI评分+人工复核 |
+
+### 3.5 第9-10周：错题整理功能
+
+**错题模块API：**
+```
+GET    /api/v1/mistakes               # 获取错题列表
+GET    /api/v1/mistakes/:id           # 获取错题详情
+GET    /api/v1/mistakes/statistics    # 错题统计
+GET    /api/v1/mistakes/knowledge     # 按知识点查看
+GET    /api/v1/mistakes/daily         # 日度错题
+GET    /api/v1/mistakes/weekly        # 周度错题
+GET    /api/v1/mistakes/monthly       # 月度错题
+POST   /api/v1/mistakes/:id/repeat    # 错题重做
+GET    /api/v1/mistakes/export        # 导出PDF
+POST   /api/v1/mistakes/analysis      # AI分析
+```
+
+**错题数据结构：**
+```typescript
+interface Mistake {
+  id: number;
+  studentId: number;
+  subject: string;
+  questionType: string;
+  questionContent: string;
+  questionImages: string[];
+  errorType: string;          // 概念理解/计算失误/审题不清等
+  knowledgePointId: number;   // 关联知识点
+  wrongAnswer: string;
+  correctAnswer: string;
+  wrongCount: number;
+  lastWrongTime: Date;
+}
+```
+
+### 3.6 第11-12周：积分与预习系统
+
+**积分模块API：**
+```
+GET    /api/v1/points/balance         # 获取积分余额
+GET    /api/v1/points/logs            # 获取积分记录
+GET    /api/v1/points/rankings        # 获取排行榜
+GET    /api/v1/points/weekly          # 周度排行
+POST   /api/v1/points/award           # 颁发积分
+POST   /api/v1/custom-assessment      # 创建自定义考核
+GET    /api/v1/custom-assessment      # 获取考核列表
+POST   /api/v1/custom-assessment/:id/complete  # 完成考核
+```
+
+**预习模块API：**
+```
+POST   /api/v1/preview                # 创建预习
+GET    /api/v1/preview                # 获取预习列表
+GET    /api/v1/preview/:id            # 获取预习详情
+POST   /api/v1/preview/:id/materials  # 上传预习材料
+POST   /api/v1/preview/:id/publish    # 发布预习
+GET    /api/v1/preview/:id/feedbacks  # 获取预习反馈
+POST   /api/v1/preview/feedback       # 提交预习反馈
+GET    /api/v1/preview/statistics/:id # 预习统计
+```
+
+### 3.7 第13-14周：管理后台与AI集成
+
+**管理员模块API：**
+```
+GET    /api/v1/admin/dashboard        # 仪表盘数据
+GET    /api/v1/admin/users            # 用户管理
+PUT    /api/v1/admin/users/:id        # 更新用户
+PUT    /api/v1/admin/users/:id/status # 更新状态
+GET    /api/v1/admin/contents         # 内容审核
+PUT    /api/v1/admin/contents/:id/audit  # 审核内容
+GET    /api/v1/admin/config           # 系统配置
+PUT    /api/v1/admin/config           # 更新配置
+GET    /api/v1/admin/feedbacks        # 问题反馈
+PUT    /api/v1/admin/feedbacks/:id/reply  # 回复反馈
+GET    /api/v1/admin/logs             # 操作日志
+GET    /api/v1/admin/statistics       # 统计数据
+```
+
+**AI服务集成：**
+```typescript
+// OCR识别服务
+async function recognizeQuestion(imageUrl: string): Promise<string>
+
+// AI批改服务
+async function autoCorrect(submissionId: number): Promise<CorrectionResult>
+
+// 错题分析服务
+async function analyzeMistake(mistakeId: number): Promise<MistakeAnalysis>
+
+// 作文评分服务
+async function evaluateComposition(composition: string): Promise<CompositionScore>
+```
+
+### 3.8 第15-16周：测试、优化与部署
+
+**测试任务：**
+- [ ] 单元测试（覆盖率≥80%）
+- [ ] 集成测试（核心流程）
+- [ ] 性能测试（并发100用户）
+- [ ] 安全测试（XSS/SQL注入）
+- [ ] 用户验收测试
+
+**优化任务：**
+- [ ] API响应时间优化（<500ms）
+- [ ] 数据库查询优化（添加索引）
+- [ ] 图片上传优化（分片上传）
+- [ ] 缓存策略（Redis缓存热点数据）
+
+**部署任务：**
+- [ ] Docker镜像构建
+- [ ] CI/CD流水线配置
+- [ ] Vercel前端部署
+- [ ] Railway后端部署
+- [ ] 域名解析配置
+- [ ] SSL证书配置
+
+## 四、前端开发详细计划
+
+### 4.1 第1-2周：项目初始化与公共组件
+
+**任务清单：**
+- [ ] 初始化Vue 3 + Vite项目
+- [ ] 配置Element Plus + Vant UI
+- [ ] 配置Pinia状态管理
+- [ ] 配置Axios请求封装
+- [ ] 实现路由守卫
+- [ ] 实现公共组件：
+  - [ ] 文件上传组件
+  - [ ] 图片预览组件
+  - [ ] 富文本编辑器
+  - [ ] 分页组件
+  - [ ] 弹窗组件
+  - [ ] 加载组件
+
+### 4.2 第3-4周：登录与用户管理
+
+**页面开发：**
+```
+/login                    # 登录页
+├── 手机号登录
+├── 验证码登录
+└── 注册入口
+
+/profile                  # 个人中心
+├── 个人信息展示
+├── 头像修改
+├── 密码修改
+└── 退出登录
+
+/users                    # 用户管理页（管理员）
+├── 用户列表
+├── 用户搜索
+├── 状态切换
+└── 详情查看
+```
+
+### 4.3 第5-6周：教师端功能
+
+**页面开发：**
+```
+/teacher/homework         # 作业列表
+├── 发布作业
+├── 作业列表
+├── 作业详情
+├── 预览作业
+└── 作业统计
+
+/teacher/create-homework  # 创建作业
+├── 基本信息
+├── 作业内容（富文本）
+├── 图片上传
+├── 截止时间
+├── 目标选择（班级/学生）
+└── 发布/预览
+
+/teacher/correct          # 批改作业
+├── 待批改列表
+├── 批改详情
+├── AI批改结果
+├── 人工复核
+├── 分数评定
+└── 评语添加
+
+/teacher/statistics       # 数据统计
+├── 提交率统计
+├── 完成率统计
+├── 正确率统计
+└── 班级报表
+```
+
+### 4.4 第7-8周：学生端功能
+
+**页面开发：**
+```
+/student/homework         # 作业列表
+├── 待完成
+├── 已提交
+├── 已批改
+└── 已逾期
+
+/student/submit           # 提交作业
+├── 作业详情
+├── 图片上传（多图）
+├── PDF上传
+├── 提交确认
+└── 提交状态
+
+/student/mistakes         # 错题本
+├── 错题列表
+├── 错题详情
+├── 错题重做
+├── 知识点查看
+├── 日/周/月查看
+└── PDF导出
+
+/student/points           # 积分中心
+├── 积分余额
+├── 积分记录
+└── 排行榜
+```
+
+### 4.5 第9-10周：家长端功能
+
+**页面开发：**
+```
+/parent/homework          # 孩子作业
+├── 作业列表
+├── 查看详情
+└── 补充作业
+
+/parent/supplement        # 补充作业
+├── 选择作业
+├── 补充内容
+├── 标记"家长补充"
+└── 提交
+
+/parent/correct           # 批改复核
+├── AI批改结果
+├── 人工调整
+└── 确认提交
+
+/parent/assessment        # 自定义考核
+├── 考核列表
+├── 添加考核
+├── 完成考核
+└── 记录查看
+
+/parent/points            # 孩子积分
+├── 积分余额
+├── 积分记录
+└── 排行榜
+```
+
+### 4.6 第11-12周：预习系统与错题分析
+
+**页面开发：**
+```
+/preview                  # 预习列表
+├── 教师发布
+├── 待完成
+└── 已完成
+
+/preview/detail           # 预习详情
+├── 预习材料展示
+├── 材料下载
+├── 反馈提交
+└── 标记完成
+
+/analysis/mistake         # 错题分析
+├── 错题统计
+├── 薄弱环节
+├── 可视化报告
+└── 学习建议
+
+/analysis/performance     # 成绩分析
+├── 学科分布
+├── 趋势图表
+└── 对比分析
+```
+
+### 4.7 第13-14周：管理员后台
+
+**页面开发：**
+```
+/admin/dashboard          # 仪表盘
+├── 用户统计
+├── 功能使用统计
+├── 问题反馈统计
+└── 快速入口
+
+/admin/users              # 用户管理
+├── 用户列表
+├── 用户详情
+├── 状态管理
+└── 批量操作
+
+/admin/contents           # 内容审核
+├── 待审核列表
+├── 审核操作
+└── 审核记录
+
+/admin/config             # 系统配置
+├── 积分规则配置
+├── AI参数配置
+└── 其他配置
+
+/admin/feedbacks          # 反馈处理
+├── 反馈列表
+├── 处理反馈
+└── 回复用户
+
+/admin/statistics         # 数据统计
+├── 用户活跃度
+├── 功能使用频率
+└── 导出报表
+```
+
+### 4.8 第15-16周：优化与部署
+
+**优化任务：**
+- [ ] 响应式适配（手机/平板/PC）
+- [ ] 加载性能优化（懒加载）
+- [ ] 用户体验优化（交互反馈）
+- [ ] 无障碍访问优化
+
+**部署任务：**
+- [ ] 生产环境构建
+- [ ] Vercel部署配置
+- [ ] 环境变量配置
+- [ ] CDN加速配置
+
+## 五、AI功能实现方案
+
+### 5.1 OCR识别（Tesseract.js）
+
+```typescript
+// 前端OCR识别
+import Tesseract from 'tesseract.js';
+
+async function recognizeText(imageFile: File): Promise<string> {
+  const result = await Tesseract.recognize(imageFile, 'chi_sim+eng', {
+    logger: m => console.log(m)
+  });
+  return result.data.text;
+}
+
+// 支持题型识别
+function identifyQuestionType(text: string): QuestionType {
+  // 匹配选择题特征：A. B. C. D.
+  if (/[ABCD][\.、）)]/.test(text)) return 'choice';
+  // 匹配填空题特征：______
+  if (/_{3,}/.test(text)) return 'fill_blank';
+  // 匹配判断题特征：正确/错误
+  if (/正确|错误|√|×/.test(text)) return 'judge';
+  // 匹配计算题特征：计算、解答
+  if (/计算|解答|解：/.test(text)) return 'calculation';
+  return 'unknown';
+}
+```
+
+### 5.2 AI批改服务
+
+```typescript
+// 使用Hugging Face免费模型
+import { HfInference } from '@huggingface/inference';
+
+class AICorrectionService {
+  private hf: HfInference;
+
+  constructor() {
+    this.hf = new HfInference(process.env.HUGGINGFACE_TOKEN);
+  }
+
+  async correctComposition(composition: string, requirements: CompositionRequirements): Promise<CompositionScore> {
+    const prompt = this.buildCompositionPrompt(composition, requirements);
+    const result = await this.hf.textGeneration({
+      model: 'Qwen/Qwen-7B-Chat',
+      inputs: prompt,
+      parameters: { max_new_tokens: 500 }
+    });
+    return this.parseScore(result.generated_text);
+  }
+
+  async analyzeMistake(mistake: MistakeInfo): Promise<MistakeAnalysis> {
+    const prompt = this.buildAnalysisPrompt(mistake);
+    const result = await this.hf.textGeneration({
+      model: 'Qwen/Qwen-7B-Chat',
+      inputs: prompt,
+      parameters: { max_new_tokens: 300 }
+    });
+    return this.parseAnalysis(result.generated_text);
+  }
+
+  private buildCompositionPrompt(composition: string, requirements: CompositionRequirements): string {
+    return `请批改以下作文，要求：${requirements.content}，字数：${requirements.wordCount}。作文内容：${composition}`;
+  }
+}
+```
+
+### 5.3 错题分析
+
+```typescript
+interface MistakeAnalysis {
+  errorType: '概念理解' | '计算失误' | '审题不清' | '知识点遗漏' | '解题方法不当';
+  knowledgePoint: string;
+  errorReason: string;
+  suggestions: string[];
+  difficulty: number; // 1-5
+}
+
+// 错题自动分类
+function classifyMistake(mistake: MistakeData): MistakeAnalysis {
+  // 基于规则的简单分类
+  if (mistake.wrongAnswer === '' && mistake.correctAnswer !== '') {
+    return { errorType: '审题不清', ... };
+  }
+  // 使用AI进行更复杂的分析
+  return aiService.analyzeMistake(mistake);
+}
+```
+
+## 六、部署方案
+
+### 6.1 前端部署（Vercel）
+
+```json
+// vercel.json
+{
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "framework": "vite",
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": "/api/$1" }
+  ]
+}
+```
+
+**部署步骤：**
+1. 连接GitHub仓库到Vercel
+2. 配置环境变量
+3. 点击Deploy自动部署
+4. 域名绑定（如有）
+
+### 6.2 后端部署（Railway）
+
+**Railway配置：**
+1. 连接GitHub仓库到Railway
+2. 选择服务类型：Node.js
+3. 配置启动命令：`npm run start:prod`
+4. 配置环境变量
+5. 挂载PostgreSQL服务
+6. 部署上线
+
+### 6.3 Docker部署（自建VPS）
+
+```yaml
+# docker-compose.yml
+version: '3.8'
+
+services:
+  nginx:
+    image: nginx:alpine
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./frontend/dist:/usr/share/nginx/html:ro
+    depends_on:
+      - api-server
+
+  api-server:
+    build: ./backend
+    ports:
+      - "3000:3000"
+    environment:
+      - DATABASE_URL=${DATABASE_URL}
+      - REDIS_URL=redis://redis:6379
+      - JWT_SECRET=${JWT_SECRET}
+    depends_on:
+      - redis
+
+  redis:
+    image: redis:7-alpine
+    volumes:
+      - redis_data:/data
+
+volumes:
+  redis_data:
+```
+
+## 七、开发时间线
+
+| 周次 | 后端任务 | 前端任务 | 里程碑 |
+|------|---------|---------|--------|
+| 1-2 | 项目初始化、认证模块 | 项目初始化、公共组件 | M1：基础架构 |
+| 3-4 | 用户管理、班级管理 | 登录页、用户管理 | M2：用户模块 |
+| 5-6 | 作业管理核心 | 教师端作业管理 | M3：作业功能 |
+| 7-8 | 提交、批改系统 | 学生端提交批改 | M4：批改功能 |
+| 9-10 | 错题整理、积分预习 | 家长端功能 | M5：核心功能 |
+| 11-12 | 管理后台、AI集成 | 预习系统、分析报表 | M6：AI功能 |
+| 13-14 | 优化、测试 | 管理后台、优化 | M7：功能完整 |
+| 15-16 | 部署、文档 | 部署、优化、测试 | M8：上线发布 |
+
+## 八、交付物清单
+
+### 8.1 代码交付物
+- [ ] 前端源代码（Vue 3）
+- [ ] 后端源代码（NestJS）
+- [ ] 数据库脚本（Prisma）
+- [ ] 配置文件（环境变量模板）
+
+### 8.2 文档交付物
+- [ ] API接口文档
+- [ ] 数据库设计文档
+- [ ] 部署指南
+- [ ] 用户操作手册
+- [ ] 系统维护手册
+
+### 8.3 测试交付物
+- [ ] 单元测试用例
+- [ ] 集成测试报告
+- [ ] 性能测试报告
+- [ ] 安全测试报告
+
+## 九、成本预算
+
+### 9.1 开发阶段（8个月）
+
+| 角色 | 月薪 | 工作量 | 小计 |
+|------|------|--------|------|
+| 前端开发 | ¥20,000 | 8个月 | ¥160,000 |
+| 后端开发 | ¥22,000 | 8个月 | ¥176,000 |
+| **人力小计** | | | **¥336,000** |
+
+### 9.2 运营阶段（年费）
+
+| 方案 | 月成本 | 年成本 |
+|------|-------|-------|
+| 免费方案 | ¥0 | ¥0（域名除外） |
+| 低成本VPS | ¥50 | ¥600 |
+| 标准云服务器 | ¥150 | ¥1,800 |
+
+## 十、成功标准
+
+1. ✅ 所有核心功能正常运行
+2. ✅ API响应时间 < 500ms
+3. ✅ 支持100并发用户
+4. ✅ 测试覆盖率 ≥ 80%
+5. ✅ 文档完整可用
+
+---
+
+**请确认以下内容后开始开发：**
+
+1. **已注册的服务：**
+   - [ ] GitHub账号
+   - [ ] Vercel账号
+   - [ ] Railway账号
+   - [ ] Cloudflare账号
+
+2. **已获取的环境变量：**
+   - [ ] GitHub Token
+   - [ ] Vercel Token
+   - [ ] Railway Token + DATABASE_URL
+   - [ ] Cloudflare R2 API Keys
+
+3. **确认开始开发：** 是/否
+
+请提供上述信息，我将立即开始为您开发完整的作业管理系统！
